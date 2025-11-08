@@ -1,0 +1,131 @@
+{
+  "name": "週次RSS to Slack投稿",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1"
+            }
+          ]
+        }
+      },
+      "name": "毎週月曜日10時",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "id": "schedule-trigger-1"
+    },
+    {
+      "parameters": {
+        "url": "https://example.com/feed"
+      },
+      "name": "RSSフィード取得",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [450, 300],
+      "id": "rss-feed-read-1"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true
+      },
+      "name": "全記事を取得",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "id": "split-in-batches-1"
+    },
+    {
+      "parameters": {
+        "functionCode": "// 記事のタイトルとURLをフォーマット\nconst items = $input.all();\n\nif (items.length === 0) {\n  return [{\n    json: {\n      message: '新しい記事はありません。'\n    }\n  }];\n}\n\nlet message = '📰 *今週のAI情報* 📰\\n\\n';\n\nitems.forEach((item, index) => {\n  const title = item.json.title || '（タイトルなし）';\n  const link = item.json.link || item.json.url || '';\n  message += `${index + 1}. <${link}|${title}>\\n`;\n});\n\nmessage += `\\n合計 ${items.length} 件の記事`;\n\nreturn [{\n  json: {\n    message: message\n  }\n}];"
+      },
+      "name": "メッセージを整形",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 300],
+      "id": "format-message-1"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "news-share",
+          "mode": "name"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "name": "Slackに投稿",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [1050, 300],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "1",
+          "name": "Slack account"
+        }
+      },
+      "id": "slack-post-1"
+    }
+  ],
+  "connections": {
+    "毎週月曜日10時": {
+      "main": [
+        [
+          {
+            "node": "RSSフィード取得",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSSフィード取得": {
+      "main": [
+        [
+          {
+            "node": "全記事を取得",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "全記事を取得": {
+      "main": [
+        [
+          {
+            "node": "メッセージを整形",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "メッセージを整形": {
+      "main": [
+        [
+          {
+            "node": "Slackに投稿",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2025-11-08T00:00:00.000Z",
+  "versionId": "1"
+}
